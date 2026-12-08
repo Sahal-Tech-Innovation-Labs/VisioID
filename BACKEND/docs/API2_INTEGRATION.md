@@ -13,6 +13,19 @@ L'API 2 lit une pièce d'identité (CNI, passeport, titre de séjour) et renvoie
 
 La clé doit rester **côté serveur**. Ne la mettez jamais dans une page web ou une application mobile.
 
+## Limites
+
+| Limite | Valeur actuelle | Si elle est dépassée |
+|---|---|---|
+| Appels par minute, **par clé API** | 30 | Erreur `429`, réessayer après `Retry-After` secondes (60) |
+| Taille d'un fichier (recto ou verso) | 10 Mo | Erreur `413` |
+| Pages d'un PDF | 2 | Erreur `400` |
+| Taille d'une image | 40 millions de pixels | Erreur `400` |
+| Formats acceptés | JPEG, PNG, PDF | Erreur `400` |
+| Temps de réponse | quelques secondes par scan ; prévoir un délai d'attente de 60 s côté client | — |
+
+Besoin d'une limite plus haute ? Demandez-la à l'équipe CniScan.
+
 ## Appel
 
 `POST /api2/extract` — envoi en `multipart/form-data`
@@ -108,6 +121,23 @@ Le corps d'une erreur est toujours `{"detail": "message lisible"}`.
 | `API2_IA_ACTIVEE` | `false` pour couper l'IA (MRZ + règles seulement) | `true` |
 | `API2_LIMITE_PAR_MINUTE` | Requêtes maximum par minute et par clé | `30` |
 | `TESSERACT_CMD` | Chemin de Tesseract si non trouvé automatiquement | — |
+
+### Modifier les limites
+
+| Limite | Modifiable ? | Où et comment |
+|---|---|---|
+| Appels par minute et par clé (30) | **Oui, sans toucher au code** | Render → service backend → **Environment** → variable `API2_LIMITE_PAR_MINUTE` (ex. `60`) → **Save Changes**. Le service redémarre et la nouvelle limite s'applique à **toutes** les clés. |
+| Activer / couper l'IA | **Oui, sans toucher au code** | Même endroit, variable `API2_IA_ACTIVEE` (`true` ou `false`). |
+| Modèle d'IA utilisé | **Oui, sans toucher au code** | Même endroit, variable `GROQ_MODELE_VISION`. |
+| Taille max d'un fichier (10 Mo) | Seulement dans le code | `BACKEND/app/api2/pretraitement.py`, constante `TAILLE_MAX`, puis redéploiement. |
+| Pages max d'un PDF (2) | Seulement dans le code | Même fichier, constante `PAGES_PDF_MAX`. |
+| Taille max d'une image (40 Mpx) | Seulement dans le code | Même fichier, constante `PIXELS_MAX`. |
+| Délais internes (IA 30 s, OCR 30 s / 15 s) | Seulement dans le code | `BACKEND/app/api2/ia.py` (`timeout=30`) et `BACKEND/app/api2/ocr.py`. |
+
+À savoir :
+- La limite par minute est la **même pour tous les clients** : on ne peut pas encore donner une limite différente à chaque clé.
+- Le compteur de la limite est gardé en mémoire : il repart à zéro à chaque redémarrage du serveur.
+- Le compte Groq a aussi ses propres limites (requêtes par minute et par jour, selon l'offre). Si elles sont atteintes, l'IA ne répond plus et l'API 2 continue avec la MRZ et les règles seulement.
 
 ### Créer une clé pour un client
 
