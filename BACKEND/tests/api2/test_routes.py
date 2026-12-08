@@ -107,6 +107,23 @@ def test_refuse_un_faux_fichier(client, usages):
     assert usages == [("api2", 400)]
 
 
+def test_transmet_le_verso(client, monkeypatch):
+    recus = {}
+
+    def faux_extraire(recto, verso=None):
+        recus["recto"], recus["verso"] = recto, verso
+        raise routes.ExtractionImpossible("test")
+
+    monkeypatch.setattr(routes, "extraire", faux_extraire)
+    client.post("/api2/extract", files={"recto": ("r.png", b"R"), "verso": ("v.png", b"V")})
+    assert recus == {"recto": b"R", "verso": b"V"}
+
+    # Verso vide (Swagger, navigateurs) : accepté et ignoré
+    reponse = client.post("/api2/extract", files={"recto": ("r.png", b"R")}, data={"verso": ""})
+    assert reponse.status_code == 422 and reponse.json()["detail"] == "test"
+    assert recus["verso"] is None
+
+
 @pytest.mark.skipif(not _tesseract_present() or _police() is None, reason="Tesseract ou police absents")
 def test_lit_un_passeport(client, usages):
     reponse = client.post("/api2/extract", files={"recto": ("passeport.png", _faux_passeport(), "image/png")})

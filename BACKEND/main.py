@@ -82,6 +82,18 @@ def openapi_api2():
             ),
             routes=api2_router.routes,
         )
+        # Le champ verso accepte aussi "" (envoyé quand aucun fichier n'est choisi) : son schéma
+        # devient « fichier OU texte », et Swagger affiche alors une case de texte au lieu d'un
+        # bouton « Choisir un fichier ». On le présente donc comme un simple fichier.
+        for schema in _openapi_api2.get("components", {}).get("schemas", {}).values():
+            verso = schema.get("properties", {}).get("verso")
+            if verso is not None:
+                schema["properties"]["verso"] = {
+                    "type": "string",
+                    "format": "binary",
+                    "title": "Verso",
+                    "description": verso.get("description", ""),
+                }
     return _openapi_api2
 
 

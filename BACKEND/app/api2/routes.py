@@ -12,6 +12,7 @@ import time
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
+from starlette.datastructures import UploadFile as FichierRecu
 
 from app.api2.cles import changer_statut_cle, creer_cle, enregistrer_usage, lister_cles, verifier_cle_api
 from app.api2.extraction import ExtractionImpossible, extraire
@@ -58,7 +59,9 @@ def extraire_piece(
     debut = time.monotonic()
     code = 200
     try:
-        contenu_verso = _lire(verso) if isinstance(verso, UploadFile) else b""
+        # Selon la version de FastAPI, le fichier reçu est un UploadFile de FastAPI ou de Starlette :
+        # on teste la classe de Starlette, qui couvre les deux.
+        contenu_verso = _lire(verso) if isinstance(verso, FichierRecu) else b""
         return extraire(_lire(recto), contenu_verso or None)
     except HTTPException as erreur:
         code = erreur.status_code
