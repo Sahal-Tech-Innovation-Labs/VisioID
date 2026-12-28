@@ -21,7 +21,6 @@ export default function FormPage() {
     dateExpire:    "",
     dateEnreg:     new Date().toISOString().slice(0, 16).replace("T", " "),
     typeDoc:       "",
-    photoProfil:   "",
   });
 
   const [motifVisite, setMotifVisite] = useState("");
@@ -63,7 +62,6 @@ export default function FormPage() {
           dateExpire:    doc.date_expiration || "",
           dateEnreg:     doc.date_enreg || "",
           typeDoc: doc.type_doc || "",
-          photoProfil: doc.photo_profil || "",
         }));
         sessionStorage.removeItem("editDocument");
         return;
@@ -84,7 +82,6 @@ export default function FormPage() {
           profession:    parsed.profession || "",
           dateExpire:    parsed.date_expiration || "",
           typeDoc: parsed.type_doc || "",
-          photoProfil: parsed.photo_profil || "",
         }));
       }
     };
@@ -220,7 +217,6 @@ export default function FormPage() {
           date_expiration: formData.dateExpire,
           motif_visite:    motifVisite,
           type_doc:        formData.typeDoc || "",
-          photo_profil:    formData.photoProfil || null,
           date_enreg:      formData.dateEnreg,
         }),
       });
@@ -234,6 +230,9 @@ export default function FormPage() {
         return;
       }
 
+      // Le scan est enregistré : on efface l'aperçu de la pièce et les données du navigateur
+      sessionStorage.removeItem("photoPreview");
+      sessionStorage.removeItem("extractedData");
       setSaveStatus("success");
       setSaving(false);
       setTimeout(() => {
@@ -287,32 +286,19 @@ export default function FormPage() {
 
       <div className="max-w-6xl mx-auto bg-white rounded-xl shadow-lg p-8">
 
-        {(photo || formData.photoProfil) && (
-          <div className="mb-8 flex flex-wrap gap-6">
-            {photo && (
-              <div className="flex flex-col items-center">
-                <span className="block text-sm font-medium text-gray-900 mb-2 self-start">
-                  Pièce scannée
-                </span>
-                <img
-                  src={photo}
-                  alt="Aperçu de la pièce scannée"
-                  className="max-h-64 w-auto rounded-lg border border-gray-900 shadow-sm object-contain bg-gray-50"
-                />
-              </div>
-            )}
-            {formData.photoProfil && (
-              <div className="flex flex-col items-center">
-                <span className="block text-sm font-medium text-gray-900 mb-2 self-start">
-                  Photo profil
-                </span>
-                <img
-                  src={formData.photoProfil}
-                  alt="Photo de la personne"
-                  className="max-h-64 w-auto rounded-lg border border-gray-900 shadow-sm object-contain bg-gray-50"
-                />
-              </div>
-            )}
+        {photo && (
+          <div className="mb-8 flex flex-col items-start">
+            <span className="block text-sm font-medium text-gray-900 mb-2">
+              Pièce scannée
+            </span>
+            <img
+              src={photo}
+              alt="Aperçu de la pièce scannée"
+              className="max-h-64 w-auto rounded-lg border border-gray-900 shadow-sm object-contain bg-gray-50"
+            />
+            <p className="text-xs text-gray-500 mt-2">
+              Aperçu visible seulement sur cet appareil : l&apos;image de la pièce n&apos;est pas conservée.
+            </p>
           </div>
         )}
 

@@ -2,7 +2,7 @@
 import { apiFetch } from "@/lib/api";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, ShieldCheck, User, X } from "lucide-react";
+import { Plus, Trash2, ShieldCheck, User, X, Clock } from "lucide-react";
 
 export default function AdminUsersPage() {
   const router = useRouter();
@@ -22,6 +22,50 @@ export default function AdminUsersPage() {
   });
 
   const getToken = () => localStorage.getItem("token");
+
+  // Durée de conservation des extractions de la structure
+  const [duree, setDuree] = useState(null);
+  const [choixDurees, setChoixDurees] = useState([]);
+  const [messageDuree, setMessageDuree] = useState("");
+
+  useEffect(() => {
+    const chargerDuree = async () => {
+      try {
+        const response = await apiFetch("/entreprises/ma-structure/conservation");
+        const result = await response.json();
+        // Carte affichée seulement si l'effacement automatique est activé sur le serveur
+        if (result.success && result.data.effacement_actif) {
+          setDuree(result.data.duree_jours);
+          setChoixDurees(result.data.choix);
+        }
+      } catch (err) {
+        console.error("Erreur chargement durée de conservation:", err);
+      }
+    };
+    void chargerDuree();
+  }, []);
+
+  const changerDuree = async (valeur) => {
+    const ancienne = duree;
+    setDuree(valeur);
+    setMessageDuree("");
+    try {
+      const response = await apiFetch("/entreprises/ma-structure/conservation", {
+        method: "PUT",
+        body: JSON.stringify({ duree_jours: valeur }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setDuree(ancienne);
+        setMessageDuree(result.detail || "Erreur lors de l'enregistrement.");
+        return;
+      }
+      setMessageDuree(result.message);
+    } catch (err) {
+      setDuree(ancienne);
+      setMessageDuree("Impossible de contacter le serveur.");
+    }
+  };
 
   const fetchUsers = async () => {
     try {
@@ -111,6 +155,33 @@ const response = await apiFetch(`/auth/users/${id}`, {
         <span>›</span>
         <span className="text-gray-700 font-medium">Gestion des comptes</span>
       </div>
+
+      {duree !== null && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <Clock className="w-5 h-5 text-blue-600 mt-0.5" />
+              <div>
+                <h2 className="text-base font-semibold text-gray-800">Conservation des données</h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Les extractions plus anciennes sont effacées automatiquement chaque jour.
+                  L&apos;image de la pièce et la photo de la personne ne sont jamais conservées.
+                </p>
+              </div>
+            </div>
+            <select
+              value={duree}
+              onChange={(e) => changerDuree(Number(e.target.value))}
+              className="px-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              {choixDurees.map((d) => (
+                <option key={d} value={d}>{d} jours</option>
+              ))}
+            </select>
+          </div>
+          {messageDuree && <p className="text-xs text-gray-600 mt-3">{messageDuree}</p>}
+        </div>
+      )}
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">

@@ -67,7 +67,9 @@ export default function AdminEntreprisesPage() {
     const message =
       statut === "suspendu"
         ? `Suspendre « ${e.nom} » ? Ses utilisateurs ne pourront plus se connecter (les sessions déjà ouvertes expirent d'ici 12 h au maximum).`
-        : `Réactiver « ${e.nom} » ?`;
+        : e.statut === "en_attente"
+          ? `Valider « ${e.nom} » ? Ses utilisateurs pourront se connecter et scanner des pièces.`
+          : `Réactiver « ${e.nom} » ?`;
     if (!confirm(message)) return;
 
     setBusyId(e.id);
@@ -246,7 +248,17 @@ export default function AdminEntreprisesPage() {
                         </button>
                       ) : (
                        <div className="flex items-center justify-end gap-3">
-                          <span className="text-xs text-gray-400">Email non vérifié</span>
+                          {e.email_verifie ? (
+                            <button
+                              onClick={() => changeStatut(e, "actif")}
+                              disabled={busyId === e.id}
+                              className="px-3 py-1.5 text-xs font-semibold text-white bg-green-700 hover:bg-green-800 rounded-lg transition-colors disabled:opacity-50"
+                            >
+                              {busyId === e.id ? "..." : "Valider"}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-gray-400">Email non vérifié</span>
+                          )}
                           <button
                             onClick={() => supprimer(e)}
                             disabled={busyId === e.id}

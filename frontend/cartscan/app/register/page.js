@@ -29,6 +29,7 @@ export default function RegisterPage() {
     password: "",
     confirm: "",
   });
+  const [accepte, setAccepte] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -49,6 +50,7 @@ export default function RegisterPage() {
     if (form.password.length < 8) return "Le mot de passe doit faire au moins 8 caractères.";
     if (form.password.length > 72) return "Le mot de passe est trop long (72 caractères maximum).";
     if (form.password !== form.confirm) return "Les mots de passe ne correspondent pas.";
+    if (!accepte) return "Vous devez accepter les conditions d'utilisation et la politique de confidentialité.";
     return "";
   };
 
@@ -72,6 +74,7 @@ export default function RegisterPage() {
           email: form.email.trim(),
           login: form.login,
           password: form.password,
+          accepte_conditions: accepte,
         }),
       });
       const result = await response.json().catch(() => ({}));
@@ -188,6 +191,25 @@ export default function RegisterPage() {
               className={inputCls}
             />
           </div>
+
+          <label className="flex items-start gap-3 text-sm text-gray-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={accepte}
+              onChange={(e) => setAccepte(e.target.checked)}
+              className="mt-0.5 w-5 h-5 shrink-0 accent-[#1d4ed8]"
+            />
+            <span>
+              J&apos;ai lu et j&apos;accepte les{" "}
+              <Link href="/conditions" target="_blank" className="text-[#1d4ed8] font-semibold hover:underline">
+                conditions d&apos;utilisation
+              </Link>{" "}
+              et la{" "}
+              <Link href="/confidentialite" target="_blank" className="text-[#1d4ed8] font-semibold hover:underline">
+                politique de confidentialité
+              </Link>.
+            </span>
+          </label>
 
           {error && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
 

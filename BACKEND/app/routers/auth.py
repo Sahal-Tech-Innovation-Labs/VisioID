@@ -150,6 +150,12 @@ def login(data: LoginSchema, request: Request):
     if user["entreprise_statut"] == "suspendu":
         raise HTTPException(status_code=403, detail="Ce compte entreprise est suspendu.")
 
+    if user["entreprise_statut"] == "en_attente":
+        raise HTTPException(
+            status_code=403,
+            detail="Votre entreprise est en attente de validation par Sahal Tech. Vous recevrez un email dès qu'elle sera validée."
+        )
+
     token = create_token({
         "user_id":       user["id"],
         "login":         user["login"],

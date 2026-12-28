@@ -3,9 +3,15 @@ from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
 from pydantic import BaseModel, EmailStr, Field
 from passlib.context import CryptContext
 from datetime import datetime, timedelta, timezone
-from app.services.email_service import envoyer_email_verification
-from app.routers.auth import require_super_admin
+from app.services.email_service import (
+    envoyer_email_compte_valide,
+    envoyer_email_demande_validation,
+    envoyer_email_verification,
+)
+from app.routers.auth import require_super_admin, require_admin, verify_token
+from app.services.conservation import DUREES_AUTORISEES, EFFACEMENT_AUTOMATIQUE
 import logging
+import os
 import secrets
 
 logger = logging.getLogger("entreprises")
@@ -14,6 +20,14 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 TOKEN_VALIDITY_HOURS = 24
 RESEND_COOLDOWN_SECONDS = 60
+
+# Version des textes /conditions et /confidentialite acceptés à l'inscription.
+# À changer en même temps que frontend/cartscan/lib/legal.js.
+CONDITIONS_VERSION = "1.0"
+
+# "true" : Sahal valide chaque nouvelle entreprise sur la page Entreprises.
+# Sinon, le compte est actif dès que l'adresse email est confirmée.
+VALIDATION_ENTREPRISES = os.getenv("VALIDATION_ENTREPRISES", "false").strip().lower() == "true"
 
 
 class InscriptionSchema(BaseModel):
@@ -24,25 +38,29 @@ class InscriptionSchema(BaseModel):
     email: EmailStr
     login: str = Field(pattern=r"^[a-zA-Z0-9_.-]{3,50}$")
     password: str = Field(min_length=8, max_length=72)
+    accepte_conditions: bool = False
 
 
 class RenvoiSchema(BaseModel):
     email: EmailStr
 
 
-def _envoyer_email_sans_erreur(destinataire: str, prenom: str, token: str):
+def _envoyer_email_sans_erreur(envoi, *args):
     """
     Envoi exécuté en tâche de fond : une panne d'email ne fait jamais échouer
     la requête, et le temps de réponse ne révèle rien (voir resend-verification).
     """
     try:
-        envoyer_email_verification(destinataire, prenom, token)
+        envoi(*args)
     except Exception:
-        logger.exception("Échec d'envoi de l'email de vérification")
+        logger.exception("Échec d'envoi d'un email (%s)", envoi.__name__)
 
 
 @router.post("/register")
 def register(data: InscriptionSchema, background_tasks: BackgroundTasks):
+    if not data.accepte_conditions:
+        raise HTTPException(status_code=400, detail="Vous devez accepter les conditions d'utilisation.")
+
     conn = get_connection()
     cursor = get_cursor(conn)
 
@@ -66,18 +84,19 @@ def register(data: InscriptionSchema, background_tasks: BackgroundTasks):
     cursor.execute("""
         INSERT INTO users (
             entreprise_id, nom, prenom, login, email, password_hash, role,
-            email_verifie, token_verification, token_expiration
-        ) VALUES (%s, %s, %s, %s, %s, %s, 'admin', FALSE, %s, %s)
+            email_verifie, token_verification, token_expiration,
+            conditions_version, conditions_acceptees_le
+        ) VALUES (%s, %s, %s, %s, %s, %s, 'admin', FALSE, %s, %s, %s, NOW())
     """, (
         entreprise_id, data.nom, data.prenom, data.login, data.email,
-        pwd_context.hash(data.password), token, expiration
+        pwd_context.hash(data.password), token, expiration, CONDITIONS_VERSION
     ))
 
     conn.commit()
     cursor.close()
     conn.close()
 
-    background_tasks.add_task(_envoyer_email_sans_erreur, data.email, data.prenom, token)
+    background_tasks.add_task(_envoyer_email_sans_erreur, envoyer_email_verification, data.email, data.prenom, token)
 
     return {
         "success": True,
@@ -86,7 +105,7 @@ def register(data: InscriptionSchema, background_tasks: BackgroundTasks):
 
 
 @router.get("/verify-email")
-def verify_email(token: str):
+def verify_email(token: str, background_tasks: BackgroundTasks):
     conn = get_connection()
     cursor = get_cursor(conn)
 
@@ -121,14 +140,32 @@ def verify_email(token: str):
         WHERE id = %s
     """, (user["id"],))
 
-    cursor.execute(
-        "UPDATE entreprises SET statut = 'actif' WHERE id = %s",
-        (user["entreprise_id"],)
-    )
+    if VALIDATION_ENTREPRISES:
+        # L'entreprise reste "en_attente" : Sahal la valide sur la page Entreprises
+        cursor.execute("SELECT nom, statut FROM entreprises WHERE id = %s", (user["entreprise_id"],))
+        entreprise = cursor.fetchone()
+        attend_validation = entreprise["statut"] == "en_attente"
+    else:
+        attend_validation = False
+        cursor.execute(
+            "UPDATE entreprises SET statut = 'actif' WHERE id = %s",
+            (user["entreprise_id"],)
+        )
 
     conn.commit()
     cursor.close()
     conn.close()
+
+    if attend_validation:
+        background_tasks.add_task(
+            _envoyer_email_sans_erreur, envoyer_email_demande_validation, entreprise["nom"]
+        )
+        return {
+            "success": True,
+            "en_attente": True,
+            "message": "Votre adresse est confirmée. Sahal Tech doit maintenant valider votre entreprise. "
+                       "Vous recevrez un email dès que ce sera fait.",
+        }
 
     return {"success": True, "message": "Compte vérifié avec succès. Vous pouvez vous connecter."}
 
@@ -178,8 +215,59 @@ def resend_verification(data: RenvoiSchema, background_tasks: BackgroundTasks):
     cursor.close()
     conn.close()
 
-    background_tasks.add_task(_envoyer_email_sans_erreur, data.email, user["prenom"], token)
+    background_tasks.add_task(_envoyer_email_sans_erreur, envoyer_email_verification, data.email, user["prenom"], token)
     return reponse
+
+
+# --- Durée de conservation des extractions (propre à chaque structure) ---
+
+class ConservationSchema(BaseModel):
+    duree_jours: int
+
+
+@router.get("/ma-structure/conservation")
+def lire_conservation(payload: dict = Depends(verify_token)):
+    """Tous les comptes la lisent : elle est affichée au moment du scan."""
+    conn = get_connection()
+    cursor = get_cursor(conn)
+    cursor.execute(
+        "SELECT duree_conservation_jours FROM entreprises WHERE id = %s",
+        (payload["entreprise_id"],)
+    )
+    row = cursor.fetchone()
+    cursor.close()
+    conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Structure non trouvée.")
+    return {
+        "success": True,
+        "data": {
+            "duree_jours": row["duree_conservation_jours"],
+            "choix": list(DUREES_AUTORISEES),
+            "effacement_actif": EFFACEMENT_AUTOMATIQUE,
+        },
+    }
+
+
+@router.put("/ma-structure/conservation")
+def changer_conservation(data: ConservationSchema, payload: dict = Depends(require_admin)):
+    if data.duree_jours not in DUREES_AUTORISEES:
+        choix = ", ".join(str(d) for d in DUREES_AUTORISEES)
+        raise HTTPException(status_code=400, detail=f"Durée invalide. Choix possibles : {choix} jours.")
+
+    conn = get_connection()
+    cursor = get_cursor(conn)
+    cursor.execute(
+        "UPDATE entreprises SET duree_conservation_jours = %s WHERE id = %s",
+        (data.duree_jours, payload["entreprise_id"])
+    )
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return {
+        "success": True,
+        "message": f"Les extractions seront conservées {data.duree_jours} jours, puis effacées automatiquement.",
+    }
 
 
 # --- Gestion plateforme (super_admin uniquement) ---
@@ -190,7 +278,8 @@ def list_entreprises(payload: dict = Depends(require_super_admin)):
     cursor = get_cursor(conn)
     cursor.execute("""
         SELECT e.id, e.nom, e.secteur, e.statut, e.email_contact, e.created_at,
-               COUNT(DISTINCT u.id) as nombre_users
+               COUNT(DISTINCT u.id) as nombre_users,
+               COALESCE(BOOL_OR(u.email_verifie), FALSE) as email_verifie
         FROM entreprises e
         LEFT JOIN users u ON u.entreprise_id = e.id
         GROUP BY e.id
@@ -203,7 +292,10 @@ def list_entreprises(payload: dict = Depends(require_super_admin)):
 
 
 @router.put("/{entreprise_id}/statut")
-def changer_statut(entreprise_id: int, data: dict, payload: dict = Depends(require_super_admin)):
+def changer_statut(
+    entreprise_id: int, data: dict, background_tasks: BackgroundTasks,
+    payload: dict = Depends(require_super_admin),
+):
     statut = data.get("statut")
     if statut not in ("actif", "suspendu", "en_attente"):
         raise HTTPException(status_code=400, detail="Statut invalide.")
@@ -214,8 +306,9 @@ def changer_statut(entreprise_id: int, data: dict, payload: dict = Depends(requi
 
     conn = get_connection()
     cursor = get_cursor(conn)
-    cursor.execute("SELECT id FROM entreprises WHERE id = %s", (entreprise_id,))
-    if not cursor.fetchone():
+    cursor.execute("SELECT id, nom, statut, email_contact FROM entreprises WHERE id = %s", (entreprise_id,))
+    entreprise = cursor.fetchone()
+    if not entreprise:
         cursor.close()
         conn.close()
         raise HTTPException(status_code=404, detail="Entreprise non trouvée.")
@@ -224,6 +317,13 @@ def changer_statut(entreprise_id: int, data: dict, payload: dict = Depends(requi
     conn.commit()
     cursor.close()
     conn.close()
+
+    if entreprise["statut"] == "en_attente" and statut == "actif" and entreprise["email_contact"]:
+        background_tasks.add_task(
+            _envoyer_email_sans_erreur, envoyer_email_compte_valide,
+            entreprise["email_contact"], entreprise["nom"]
+        )
+
     return {"success": True, "message": f"Statut mis à jour : {statut}"}
 
 @router.delete("/{entreprise_id}")

@@ -123,6 +123,10 @@ router.push("/dashboard");
                 <p className="text-center text-xs text-gray-400 mt-6">
           Sahal Tech Innovation Labs · © {new Date().getFullYear()}
         </p>
+        <p className="flex justify-center gap-4 text-xs text-gray-500 mt-2">
+          <Link href="/conditions" className="hover:underline">Conditions</Link>
+          <Link href="/confidentialite" className="hover:underline">Confidentialité</Link>
+        </p>
       </div>
     </div>
   );

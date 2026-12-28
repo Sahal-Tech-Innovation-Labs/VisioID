@@ -297,7 +297,7 @@ useEffect(() => {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5 cursor-pointer group" onClick={() => handleOpenModal(doc)}>
                       <div className="w-8 h-8 rounded-full bg-[#0f1e3d]/10 flex items-center justify-center text-xs font-bold text-[#0f1e3d] shrink-0 overflow-hidden">
-                        {doc.photo_profil ? <img src={doc.photo_profil} alt="" className="w-full h-full object-cover" /> : <>{doc.prenom?.[0]}{doc.nom?.[0]}</>}
+                        {doc.prenom?.[0]}{doc.nom?.[0]}
                       </div>
                       <div>
                         <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-700 group-hover:underline">{doc.prenom} {doc.nom}</p>
@@ -342,7 +342,7 @@ useEffect(() => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 cursor-pointer flex-1" onClick={() => handleOpenModal(doc)}>
                   <div className="w-10 h-10 rounded-full bg-[#0f1e3d]/10 flex items-center justify-center text-sm font-bold text-[#0f1e3d] shrink-0 overflow-hidden">
-                    {doc.photo_profil ? <img src={doc.photo_profil} alt="" className="w-full h-full object-cover" /> : <>{doc.prenom?.[0]}{doc.nom?.[0]}</>}
+                    {doc.prenom?.[0]}{doc.nom?.[0]}
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-gray-800">{doc.prenom} {doc.nom}</p>
@@ -400,7 +400,7 @@ useEffect(() => {
             <div className="p-5">
               <div className="flex items-center gap-4 mb-5">
                 <div className="w-16 h-16 rounded-full bg-[#0f1e3d]/10 flex items-center justify-center text-lg font-bold text-[#0f1e3d] shrink-0 overflow-hidden">
-                  {selectedDoc.photo_profil ? <img src={selectedDoc.photo_profil} alt="" className="w-full h-full object-cover" /> : <>{selectedDoc.prenom?.[0]}{selectedDoc.nom?.[0]}</>}
+                  {selectedDoc.prenom?.[0]}{selectedDoc.nom?.[0]}
                 </div>
                 <div>
                   <p className="text-lg font-semibold text-gray-800">{selectedDoc.prenom} {selectedDoc.nom}</p>
