@@ -63,6 +63,7 @@ export default function FormPage() {
           dateEnreg:     doc.date_enreg || "",
           typeDoc: doc.type_doc || "",
         }));
+        setMotifVisite(doc.motif_visite || "");
         sessionStorage.removeItem("editDocument");
         return;
       }
@@ -83,6 +84,8 @@ export default function FormPage() {
           dateExpire:    parsed.date_expiration || "",
           typeDoc: parsed.type_doc || "",
         }));
+        // Motif déjà écrit sur la page du scan
+        setMotifVisite(sessionStorage.getItem("motifVisite") || "");
       }
     };
 
@@ -233,6 +236,7 @@ export default function FormPage() {
       // Le scan est enregistré : on efface l'aperçu de la pièce et les données du navigateur
       sessionStorage.removeItem("photoPreview");
       sessionStorage.removeItem("extractedData");
+      sessionStorage.removeItem("motifVisite");
       setSaveStatus("success");
       setSaving(false);
       setTimeout(() => {

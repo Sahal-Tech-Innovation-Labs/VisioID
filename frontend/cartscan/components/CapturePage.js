@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Upload, RotateCcw, Mic, ScanLine, ShieldCheck } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -49,6 +49,7 @@ export default function CapturePage() {
   const [scanned, setScanned] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [motifVisite, setMotifVisite] = useState("");
+  const motifRef = useRef(""); // dernier motif saisi, même s'il est écrit pendant la lecture de la pièce
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -68,6 +69,10 @@ export default function CapturePage() {
     };
     void charger();
   }, []);
+
+  useEffect(() => {
+    motifRef.current = motifVisite;
+  }, [motifVisite]);
 
   const labelCls = "block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1";
 
@@ -111,7 +116,7 @@ export default function CapturePage() {
       }
 
       sessionStorage.setItem("extractedData", JSON.stringify(result.data));
-      sessionStorage.setItem("motifVisite", motifVisite);
+      sessionStorage.setItem("motifVisite", motifRef.current.trim());
       sessionStorage.setItem("photoPreview", previewUrl);
       router.push("/form");
     } catch (err) {
