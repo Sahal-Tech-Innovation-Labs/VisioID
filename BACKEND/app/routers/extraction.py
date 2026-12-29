@@ -87,7 +87,7 @@ async def extract_document(file: UploadFile = File(...)):
             )
 
         try:
-            data = extraire_hybride(texte_brut, temp_path)
+            data = extraire_hybride(texte_brut)
         except Exception:
             logger.exception("Erreur pendant l'extraction")
             raise HTTPException(

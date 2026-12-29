@@ -9,6 +9,7 @@ function VerifyContent() {
   const token = params.get("token");
 
   const [status, setStatus] = useState(token ? "loading" : "error");
+  const [enAttente, setEnAttente] = useState(false);
   const [message, setMessage] = useState(token ? "" : "Lien de vérification invalide.");
 
   const started = useRef(false);
@@ -26,6 +27,7 @@ function VerifyContent() {
 
         if (response.ok && result.success) {
           setStatus("success");
+          setEnAttente(Boolean(result.en_attente));
           setMessage(result.message || "Compte vérifié avec succès.");
         } else {
           setStatus("error");
@@ -65,13 +67,13 @@ function VerifyContent() {
                 <path d="M1.5 9.5L8.5 16.5L22.5 2.5" stroke="#2E7D32" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
-            <h2 className="text-lg font-semibold text-[#0f1e3d] mb-2">Compte activé</h2>
+            <h2 className="text-lg font-semibold text-[#0f1e3d] mb-2">{enAttente ? "Adresse confirmée" : "Compte activé"}</h2>
             <p className="text-sm text-gray-600">{message}</p>
             <Link
               href="/login"
               className="inline-block mt-6 px-6 py-3 bg-[#1d4ed8] hover:bg-[#1d40c0] text-white font-semibold rounded-lg transition-colors"
             >
-              Se connecter
+              {enAttente ? "Retour à la connexion" : "Se connecter"}
             </Link>
           </>
         )}

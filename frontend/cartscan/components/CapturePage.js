@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Upload, RotateCcw, Mic, ScanLine } from "lucide-react";
+import { Camera, Upload, RotateCcw, Mic, ScanLine, ShieldCheck } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 const MAX_SEND_BYTES = 3 * 1024 * 1024; // en dessous : photo envoyée sans modification
@@ -49,10 +49,30 @@ export default function CapturePage() {
   const [scanned, setScanned] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [motifVisite, setMotifVisite] = useState("");
+  const motifRef = useRef(""); // dernier motif saisi, même s'il est écrit pendant la lecture de la pièce
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [photoPreview, setPhotoPreview] = useState(null);
+  const [dureeConservation, setDureeConservation] = useState(null);
+
+  // Durée de conservation choisie par la structure, affichée pour informer la personne scannée
+  useEffect(() => {
+    const charger = async () => {
+      try {
+        const response = await apiFetch("/entreprises/ma-structure/conservation");
+        const result = await response.json();
+        if (result.success && result.data.effacement_actif) setDureeConservation(result.data.duree_jours);
+      } catch {
+        // pas bloquant : la phrase s'affiche sans la durée
+      }
+    };
+    void charger();
+  }, []);
+
+  useEffect(() => {
+    motifRef.current = motifVisite;
+  }, [motifVisite]);
 
   const labelCls = "block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1";
 
@@ -96,7 +116,7 @@ export default function CapturePage() {
       }
 
       sessionStorage.setItem("extractedData", JSON.stringify(result.data));
-      sessionStorage.setItem("motifVisite", motifVisite);
+      sessionStorage.setItem("motifVisite", motifRef.current.trim());
       sessionStorage.setItem("photoPreview", previewUrl);
       router.push("/form");
     } catch (err) {
@@ -217,6 +237,18 @@ export default function CapturePage() {
                 className="hidden"
               />
             </label>
+
+            {/* Information de la personne scannée */}
+            <div className="mt-3 flex items-start gap-2 px-3 py-2 bg-blue-50 text-blue-900 text-xs rounded-lg">
+              <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
+              <p>
+                Informez la personne : l&apos;image de sa pièce n&apos;est pas conservée.
+                Ses informations (nom, numéro, dates) sont enregistrées
+                {dureeConservation
+                  ? ` pendant ${dureeConservation} jours, puis effacées automatiquement.`
+                  : " par votre structure. Elle peut demander à les voir, les corriger ou les supprimer."}
+              </p>
+            </div>
 
             {/* Erreur */}
             {error && (

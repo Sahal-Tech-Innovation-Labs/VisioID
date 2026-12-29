@@ -25,6 +25,8 @@ class DocumentSchema(BaseModel):
     date_expiration: Optional[str] = None
     motif_visite: Optional[str] = None
     type_doc: Optional[str] = None
+    # Accepté pour compatibilité avec les anciennes versions du site, mais jamais enregistré :
+    # la photo du visage n'est plus conservée (protection des données).
     photo_profil: Optional[str] = None
     date_enreg: str
     agent_login: Optional[str] = None
@@ -62,7 +64,7 @@ def save_document(doc: DocumentSchema, payload: dict = Depends(verify_token)):
         doc.nom, doc.prenom, doc.numero_doc, doc.nationalite,
         doc.date_naissance, doc.lieu_naissance, doc.sexe,
         doc.profession, doc.date_delivrance, doc.date_expiration,
-        doc.motif_visite, doc.type_doc, doc.photo_profil,
+        doc.motif_visite, doc.type_doc, None,
         doc.date_enreg, payload["login"]
     ))
 
@@ -255,7 +257,7 @@ def update_document(doc_id: int, doc: DocumentSchema, payload: dict = Depends(ve
         doc.nom, doc.prenom, doc.numero_doc, doc.nationalite,
         doc.date_naissance, doc.lieu_naissance, doc.sexe,
         doc.profession, doc.date_delivrance, doc.date_expiration,
-        doc.motif_visite, doc.type_doc, doc.photo_profil,
+        doc.motif_visite, doc.type_doc, None,
         doc_id, payload["entreprise_id"]
     ))
     conn.commit()

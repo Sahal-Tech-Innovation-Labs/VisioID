@@ -1,3 +1,4 @@
+import asyncio
 import os
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -11,6 +12,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
 from app.api2.routes import router as api2_router, router_admin as api2_admin_router
 from app.api2.cles import init_tables_cles
+from app.services.conservation import EFFACEMENT_AUTOMATIQUE, boucle_purge
 
 load_dotenv()
 
@@ -27,6 +29,14 @@ app = FastAPI(
 )
 init_db()
 init_tables_cles()
+
+
+@app.on_event("startup")
+async def demarrer_purge():
+    # Efface chaque jour les extractions plus anciennes que la durée choisie par la structure
+    # (désactivé tant que EFFACEMENT_AUTOMATIQUE n'est pas à "true")
+    if EFFACEMENT_AUTOMATIQUE:
+        app.state.tache_purge = asyncio.create_task(boucle_purge())
 
 # Origines autorisées : liste séparée par des virgules dans le .env
 ALLOWED_ORIGINS = [

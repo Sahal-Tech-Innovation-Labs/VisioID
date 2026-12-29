@@ -117,7 +117,7 @@ export default function Layout({ children }) {
   }, [pathname]);
 
 
-    if (["/login", "/register", "/verify-email", "/resend-verification"].includes(pathname)) {
+    if (["/login", "/register", "/verify-email", "/resend-verification", "/conditions", "/confidentialite"].includes(pathname)) {
     return children;
   }
   /* =======================================================

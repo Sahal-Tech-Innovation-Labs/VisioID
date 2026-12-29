@@ -3,9 +3,7 @@ import re
 import json
 import platform
 import shutil
-import base64
 import logging
-import cv2
 import pytesseract
 from groq import Groq
 from dotenv import load_dotenv
@@ -34,11 +32,6 @@ os.makedirs(TEMP_FOLDER, exist_ok=True)
 
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
-
-_FACE_CASCADE = cv2.CascadeClassifier(
-    cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-)
-
 
 # Indices propres à la CNI burkinabè (tolèrent les erreurs courantes de l'OCR :
 # I/1/l, E/3, accents perdus). "BURKINABE" n'en fait pas partie : il figure
@@ -76,72 +69,6 @@ def detecter_type_doc(texte):
     if score_cni:
         return "CNI"
     return "INCONNU"
-
-
-def extraire_photo_profil(image_path, type_doc="INCONNU", max_dim=300):
-    """
-    CNI      → rognage sur zone fixe (coin supérieur gauche, où est toujours la photo sur CNI burkinabè)
-    Passeport → détection de visage Haar Cascade (marche bien sur passeport)
-    """
-    image = cv2.imread(image_path)
-    if image is None:
-        return None
-
-    img_h, img_w = image.shape[:2]
-
-    if type_doc == "CNI":
-        x1 = 0
-        x2 = int(img_w * 0.20)
-        y1 = int(img_h * 0.10)
-        y2 = int(img_h * 0.90)
-        portrait = image[y1:y2, x1:x2]
-
-    else:
-        # Passeport : détection Haar Cascade
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        max_face_dim = int(min(img_w, img_h) * 0.7)
-
-        visages = _FACE_CASCADE.detectMultiScale(
-            gray, scaleFactor=1.1, minNeighbors=6,
-            minSize=(60, 60), maxSize=(max_face_dim, max_face_dim)
-        )
-
-        if len(visages) == 0:
-            return None
-
-        x, y, w, h = max(visages, key=lambda v: v[2] * v[3])
-
-        if (w * h) > 0.5 * img_w * img_h:
-            return None
-
-        marge_x = int(w * 0.25)
-        marge_haut = int(h * 0.25)
-        marge_bas = int(h * 0.5)
-
-        x1 = max(0, x - marge_x)
-        y1 = max(0, y - marge_haut)
-        x2 = min(img_w, x + w + marge_x)
-        y2 = min(img_h, y + h + marge_bas)
-        portrait = image[y1:y2, x1:x2]
-
-    # Redimensionnement
-    h_crop, w_crop = portrait.shape[:2]
-    if h_crop == 0 or w_crop == 0:
-        return None
-    if max(h_crop, w_crop) > max_dim:
-        scale = max_dim / max(h_crop, w_crop)
-        portrait = cv2.resize(
-            portrait,
-            (int(w_crop * scale), int(h_crop * scale)),
-            interpolation=cv2.INTER_AREA,
-        )
-
-    ok, buffer = cv2.imencode(".jpg", portrait, [cv2.IMWRITE_JPEG_QUALITY, 90])
-    if not ok:
-        return None
-
-    base64_str = base64.b64encode(buffer).decode("utf-8")
-    return f"data:image/jpeg;base64,{base64_str}"
 
 
 def extraire_cni_regex(texte):
@@ -320,7 +247,7 @@ def _cni_regex_fiable(resultat):
     return numero_ok and autre_champ
 
 
-def extraire_hybride(texte_brut, image_path=None):
+def extraire_hybride(texte_brut):
     type_doc = detecter_type_doc(texte_brut)
     methode = None
 
@@ -341,7 +268,6 @@ def extraire_hybride(texte_brut, image_path=None):
     type_final = resultat.get("type_doc") or type_doc
     _log.info("Scan : type détecté=%s, type final=%s, méthode=%s", type_doc, type_final, methode)
 
-    if image_path:
-        resultat["photo_profil"] = extraire_photo_profil(image_path, type_doc=type_final)
-
+    # La photo du visage n'est plus découpée ni conservée (protection des données) :
+    # l'interface affiche un avatar avec les initiales.
     return resultat

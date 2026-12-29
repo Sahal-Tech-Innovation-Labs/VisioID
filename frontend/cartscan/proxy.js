@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 // Pages accessibles sans être connecté
-const PUBLIC_PATHS = ["/login", "/register", "/verify-email", "/resend-verification"];
+const PUBLIC_PATHS = ["/login", "/register", "/verify-email", "/resend-verification", "/conditions", "/confidentialite"];
 export function proxy(request) {
   const token = request.cookies.get("token")?.value ||
     request.headers.get("authorization")?.replace("Bearer ", "");

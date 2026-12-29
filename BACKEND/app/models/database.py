@@ -98,6 +98,15 @@ def init_db():
     cursor.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_expiration TIMESTAMPTZ")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_token_verification ON users(token_verification)")
 
+    # --- Durée de conservation des extractions, choisie par chaque structure (en jours) ---
+    cursor.execute(
+        "ALTER TABLE entreprises ADD COLUMN IF NOT EXISTS duree_conservation_jours INTEGER NOT NULL DEFAULT 90"
+    )
+
+    # --- Preuve d'acceptation des conditions d'utilisation à l'inscription ---
+    cursor.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS conditions_version TEXT")
+    cursor.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS conditions_acceptees_le TIMESTAMPTZ")
+
     # --- Row-Level Security sur extractions ---
     cursor.execute("ALTER TABLE extractions ENABLE ROW LEVEL SECURITY")
     cursor.execute("ALTER TABLE extractions FORCE ROW LEVEL SECURITY")
